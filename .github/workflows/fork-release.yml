@@ -1,0 +1,144 @@
+# Keeps this fork on the latest upstream Handy release and publishes a signed
+# Windows build of it, which the app's updater installs (see FORK.md).
+name: "Fork: sync upstream and release"
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+  push:
+    branches: [language-shortcuts]
+    paths-ignore:
+      - ".github/**"
+      - "FORK.md"
+
+concurrency:
+  group: fork-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.sync.outputs.ref }}
+      version: ${{ steps.sync.outputs.version }}
+      tag: ${{ steps.sync.outputs.tag }}
+      release: ${{ steps.sync.outputs.release }}
+      upstream: ${{ steps.sync.outputs.upstream }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: language-shortcuts
+          fetch-depth: 0
+
+      - name: Move the fork onto the latest upstream release
+        id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .fork/sync.sh
+
+  create-release:
+    needs: sync
+    if: needs.sync.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      release-id: ${{ steps.create.outputs.result }}
+    steps:
+      - name: Create draft release
+        id: create
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const tag = "${{ needs.sync.outputs.tag }}";
+            const { data } = await github.rest.repos.createRelease({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              tag_name: tag,
+              target_commitish: "${{ needs.sync.outputs.ref }}",
+              name: `Handy ${tag} (language shortcuts)`,
+              body: [
+                `Upstream Handy ${{ needs.sync.outputs.upstream }} with language shortcuts.`,
+                "",
+                "Windows x64 only. The installer is not code-signed, so SmartScreen warns on the first install.",
+                "Upstream release notes: https://github.com/cjpais/Handy/releases/tag/${{ needs.sync.outputs.upstream }}",
+              ].join("\n"),
+              draft: true,
+              prerelease: false,
+            });
+            return data.id;
+
+  build:
+    needs: [sync, create-release]
+    uses: ./.github/workflows/build.yml
+    with:
+      platform: windows-latest
+      target: x86_64-pc-windows-msvc
+      build-args: ""
+      # Passes the updater signing key. No Windows code signing happens: the
+      # fork's tauri.conf.json has no signCommand.
+      sign-binaries: true
+      asset-prefix: handy
+      upload-artifacts: false
+      release-id: ${{ needs.create-release.outputs.release-id }}
+      ref: ${{ needs.sync.outputs.ref }}
+    secrets: inherit
+
+  publish:
+    needs: [sync, create-release, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the release as latest
+        uses: actions/github-script@v9
+        with:
+          script: |
+            await github.rest.repos.updateRelease({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              release_id: Number("${{ needs.create-release.outputs.release-id }}"),
+              draft: false,
+              make_latest: "true",
+            });
+
+  report-failure:
+    needs: [sync, create-release, build, publish]
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open an issue
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const title = "Fork release failed";
+            const { data: open } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              labels: "fork-release",
+            });
+            const body = [
+              `The run ${run} failed (upstream: ${{ needs.sync.outputs.upstream || 'unknown' }}).`,
+              "",
+              "If the sync step failed, the language shortcuts no longer apply cleanly to the new upstream release and need a manual merge.",
+              "Until this is fixed, the installed app stays on the last working version.",
+            ].join("\n");
+            if (open.length) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: open[0].number,
+                body,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: ["fork-release"],
+              });
+            }
