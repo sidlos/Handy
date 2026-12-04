@@ -1,19 +1,21 @@
-# Handy s jazykovými zkratkami (fork)
+# Handy with language shortcuts (fork)
 
-Tenhle fork přidává do [Handy](https://github.com/cjpais/Handy) dvě zkratky, z nichž každá diktuje v pevně zvoleném jazyce. Nastavují se v **Nastavení → Obecné → Jazykové zkratky**: Jazyk 1 a Jazyk 2, každý s vlastní klávesovou zkratkou. Výchozí nastavení je angličtina na Ctrl+Alt+1 a čeština na Ctrl+Alt+2.
+This fork adds two shortcuts to [Handy](https://github.com/cjpais/Handy), each of which dictates in a fixed language. You set them up in **Settings → General → Language Shortcuts**: Language 1 and Language 2, each with its own keyboard shortcut. By default, English is on Ctrl+Alt+1 and Czech on Ctrl+Alt+2.
 
-U diktátu spuštěného jazykovou zkratkou se jazyk nerozpoznává. Model (třeba Canary 1B v2) proto nedostane špatný jazyk a řeč nepřeloží. Hlavní zkratka se dál řídí globálním nastavením jazyka (Auto nebo zvolený jazyk).
+![Language Shortcuts in Handy's General settings](docs/fork/language-shortcuts.png)
 
-## Instalace a aktualizace
+A dictation started from a language shortcut skips language detection. The model (for example Canary 1B v2) therefore never gets the wrong language and never translates your speech. The main shortcut still follows the global language setting (Auto or a chosen language).
 
-- Instalátor pro Windows x64 je ve [vydáních tohoto forku](https://github.com/sidlos/Handy/releases/latest) (`Handy_*_x64-setup.exe`). Nainstaluje se místo oficiálního Handy a nastavení i modely zůstanou zachované.
-- Instalátor není podepsaný certifikátem, takže Windows SmartScreen při první instalaci varuje: zvol „Další informace“ → „Přesto spustit“.
-- Aktualizace stahuje aplikace z tohoto forku a podepisuje je klíč, který je uložený v secrets forku (`TAURI_SIGNING_PRIVATE_KEY`).
-- Workflow `Fork: sync upstream and release` běží každý den. Když vyjde nové oficiální Handy, přenese na něj úpravu, sestaví instalátor a vydá ho jako verzi `<upstream>-1`. Aplikace ji pak nabídne jako běžnou aktualizaci.
-- Když se úprava na novou verzi nedá přenést, workflow selže a založí issue **Fork release failed**. Aplikace do té doby zůstane na poslední funkční verzi.
+## Install and updates
 
-## Ruční změny
+- The Windows x64 installer is in [this fork's releases](https://github.com/sidlos/Handy/releases/latest) (`Handy_*_x64-setup.exe`). It replaces the official Handy and keeps your settings and models.
+- The installer is not code-signed, so Windows SmartScreen warns on the first install: choose "More info" → "Run anyway".
+- The app downloads updates from this fork. They are signed with a key stored in the fork's secrets (`TAURI_SIGNING_PRIVATE_KEY`).
+- The `Fork: sync upstream and release` workflow runs daily. When a new official Handy comes out, it moves the change onto it, builds the installer and releases it as version `<upstream>-1`. The app then offers it as a regular update.
+- If the change no longer applies to the new version, the workflow fails and opens a **Fork release failed** issue. Until then the app stays on the last working version.
 
-- Změny aplikace se commitují do větve `language-shortcuts`. Před pushnutím se zvýší číslo za pomlčkou ve `src-tauri/tauri.conf.json` (např. `0.10.2-1` → `0.10.2-2`). Push spustí build a vydání.
-- `.fork/base` obsahuje upstream verzi, na které fork stojí. Workflow ji aktualizuje sám.
-- Soubory v `.github/workflows` se z upstreamu nepřenášejí, protože `GITHUB_TOKEN` je nesmí měnit. Pokud upstream změní build (`build.yml`), je potřeba ho převzít ručně.
+## Making changes
+
+- Commit app changes to the `language-shortcuts` branch. Before pushing, bump the number after the dash in `src-tauri/tauri.conf.json` (e.g. `0.10.2-1` → `0.10.2-2`). The push starts a build and a release.
+- `.fork/base` holds the upstream version the fork is based on. The workflow updates it itself.
+- Files in `.github/workflows` are not carried over from upstream, because `GITHUB_TOKEN` may not change them. If upstream changes its build (`build.yml`), take it over by hand.
