@@ -348,6 +348,14 @@
           "transcribe_with_post_process": {
             "name": "पोस्ट-प्रोसेसिंग हॉटकी",
             "description": "वैकल्पिक: एक अलग हॉटकी जो आपके ट्रांसक्रिप्शन पर हमेशा AI पोस्ट-प्रोसेसिंग लागू करती है."
+          },
+          "transcribe_lang_1": {
+            "name": "Language 1 Shortcut",
+            "description": "Records and transcribes your voice in Language 1, without detecting the language."
+          },
+          "transcribe_lang_2": {
+            "name": "Language 2 Shortcut",
+            "description": "Records and transcribes your voice in Language 2, without detecting the language."
           }
         },
         "errors": {
@@ -432,6 +440,12 @@
         "label": "फिर से स्कैन करें",
         "tooltip": "Handy के बाहर, मॉडल फ़ोल्डर या Hugging Face कैश में जोड़े गए मॉडल के लिए फिर से स्कैन करें"
       }
+    },
+    "languageShortcuts": {
+      "title": "Language Shortcuts",
+      "language": "Language {{number}}",
+      "languageDescription": "The language this shortcut always transcribes in. The language is never detected, so the model can't mistake it and translate your speech.",
+      "saveFailed": "Failed to save the language: {{error}}"
     },
     "languages": {
       "title": "भाषाएं"

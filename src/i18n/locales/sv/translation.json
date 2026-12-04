@@ -348,6 +348,14 @@
           "transcribe_with_post_process": {
             "name": "Snabbkommando för efterbearbetning",
             "description": "Valfritt: En dedikerad snabbknapp som alltid tillämpar AI-efterbearbetning på din transkription."
+          },
+          "transcribe_lang_1": {
+            "name": "Language 1 Shortcut",
+            "description": "Records and transcribes your voice in Language 1, without detecting the language."
+          },
+          "transcribe_lang_2": {
+            "name": "Language 2 Shortcut",
+            "description": "Records and transcribes your voice in Language 2, without detecting the language."
           }
         },
         "errors": {
@@ -432,6 +440,12 @@
         "label": "Skanna om",
         "tooltip": "Skanna om efter modeller som lagts till i modellmappen eller Hugging Face-cachen utanför Handy"
       }
+    },
+    "languageShortcuts": {
+      "title": "Language Shortcuts",
+      "language": "Language {{number}}",
+      "languageDescription": "The language this shortcut always transcribes in. The language is never detected, so the model can't mistake it and translate your speech.",
+      "saveFailed": "Failed to save the language: {{error}}"
     },
     "languages": {
       "title": "Språk"

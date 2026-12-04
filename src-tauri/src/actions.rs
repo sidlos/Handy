@@ -565,6 +565,9 @@ impl ShortcutAction for TranscribeAction {
         let plan_started = Instant::now();
         let settings = get_settings(app);
         let is_always_on = settings.always_on_microphone;
+        // A language shortcut pins this dictation's language; every other
+        // shortcut clears what the previous dictation pinned.
+        tm.set_dictation_language(settings.shortcut_language(&binding_id));
 
         let selected_model_info = app
             .state::<Arc<ModelManager>>()
@@ -1099,6 +1102,14 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
         "transcribe_with_post_process".to_string(),
         Arc::new(TranscribeAction { post_process: true }) as Arc<dyn ShortcutAction>,
     );
+    for id in crate::settings::LANGUAGE_SHORTCUT_IDS {
+        map.insert(
+            id.to_string(),
+            Arc::new(TranscribeAction {
+                post_process: false,
+            }) as Arc<dyn ShortcutAction>,
+        );
+    }
     map.insert(
         "cancel".to_string(),
         Arc::new(CancelAction) as Arc<dyn ShortcutAction>,

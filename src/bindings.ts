@@ -101,6 +101,14 @@ async changeSelectedLanguageSetting(language: string) : Promise<Result<null, str
     else return { status: "error", error: e  as any };
 }
 },
+async changeShortcutLanguageSetting(bindingId: string, language: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_shortcut_language_setting", { bindingId, language }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeSpokenLanguagesSetting(languages: string[]) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_spoken_languages_setting", { languages }) };
@@ -1122,6 +1130,12 @@ whats_new_last_seen_version?: string; selected_model?: string; onboarding_comple
  * None means "average all channels" (original behavior).
  */
 selected_channel?: number | null; clamshell_microphone?: string | null; selected_output_device?: string | null; translate_to_english?: boolean; selected_language?: string; 
+/**
+ * Language pinned to each language shortcut (binding id -> language
+ * code). A dictation started from one of these shortcuts uses this
+ * language instead of `selected_language`, so it is never auto-detected.
+ */
+shortcut_languages?: Partial<{ [key in string]: string }>; 
 /**
  * Every language the person dictates in (codes, e.g. ["en", "zh"]),
  * picked during onboarding. Empty until then.

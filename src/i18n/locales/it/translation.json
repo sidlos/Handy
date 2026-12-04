@@ -348,6 +348,14 @@
           "transcribe_with_post_process": {
             "name": "Tasto di post-elaborazione",
             "description": "Facoltativo: Un tasto di scelta rapida dedicato che applica sempre la post-elaborazione IA alla trascrizione."
+          },
+          "transcribe_lang_1": {
+            "name": "Language 1 Shortcut",
+            "description": "Records and transcribes your voice in Language 1, without detecting the language."
+          },
+          "transcribe_lang_2": {
+            "name": "Language 2 Shortcut",
+            "description": "Records and transcribes your voice in Language 2, without detecting the language."
           }
         },
         "errors": {
@@ -432,6 +440,12 @@
         "label": "Riscansiona",
         "tooltip": "Riscansiona per trovare modelli aggiunti alla cartella dei modelli o alla cache di Hugging Face al di fuori di Handy"
       }
+    },
+    "languageShortcuts": {
+      "title": "Language Shortcuts",
+      "language": "Language {{number}}",
+      "languageDescription": "The language this shortcut always transcribes in. The language is never detected, so the model can't mistake it and translate your speech.",
+      "saveFailed": "Failed to save the language: {{error}}"
     },
     "languages": {
       "title": "Lingue"

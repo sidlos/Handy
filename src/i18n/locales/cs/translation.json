@@ -348,6 +348,14 @@
           "transcribe_with_post_process": {
             "name": "Klávesa pro následné zpracování",
             "description": "Volitelné: Vyhrazená klávesová zkratka, která vždy použije AI následné zpracování na váš přepis."
+          },
+          "transcribe_lang_1": {
+            "name": "Zkratka pro jazyk 1",
+            "description": "Nahraje a přepíše hlas v jazyce 1, bez rozpoznávání jazyka."
+          },
+          "transcribe_lang_2": {
+            "name": "Zkratka pro jazyk 2",
+            "description": "Nahraje a přepíše hlas v jazyce 2, bez rozpoznávání jazyka."
           }
         },
         "errors": {
@@ -432,6 +440,12 @@
         "label": "Znovu prohledat",
         "tooltip": "Znovu prohledat modely přidané do složky modelů nebo mezipaměti Hugging Face mimo Handy"
       }
+    },
+    "languageShortcuts": {
+      "title": "Jazykové zkratky",
+      "language": "Jazyk {{number}}",
+      "languageDescription": "Jazyk, ve kterém tahle zkratka vždy přepisuje. Jazyk se nerozpoznává, takže si ho model nemůže splést a řeč přeložit.",
+      "saveFailed": "Jazyk se nepodařilo uložit: {{error}}"
     },
     "languages": {
       "title": "Jazyky"

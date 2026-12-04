@@ -278,6 +278,10 @@ pub struct TranscriptionManager {
     /// Handy's spoken-language detector, loaded in this process on first
     /// use and unloaded with the model.
     language_detector: Arc<LanguageDetector>,
+    /// Language pinned by the shortcut that started the current dictation
+    /// (see `AppSettings::shortcut_languages`). Set when a dictation starts,
+    /// cleared when it ends; while set, it replaces `selected_language`.
+    dictation_language: Arc<Mutex<Option<String>>>,
 }
 
 impl TranscriptionManager {
@@ -299,6 +303,7 @@ impl TranscriptionManager {
             active_stream_worker: Arc::new(AtomicU64::new(0)),
             job_active: Arc::new(AtomicBool::new(false)),
             language_detector: Arc::new(LanguageDetector::default()),
+            dictation_language: Arc::new(Mutex::new(None)),
         };
 
         // Start the idle watcher
@@ -951,6 +956,7 @@ impl TranscriptionManager {
     /// Abandon any live decode without producing text (e.g. on cancel). A
     /// chunk already decoding finishes; audio queued behind it is dropped.
     pub fn cancel_stream(&self) {
+        self.set_dictation_language(None);
         if let Some(route) = self.router.take() {
             route.cancelled.store(true, Ordering::Release);
             let _ = route.tx.send(StreamCmd::Cancel);
@@ -985,8 +991,19 @@ impl TranscriptionManager {
     /// batch run of the whole recording when there is no live result.
     pub fn transcribe_recording(&self, samples: Vec<f32>) -> Result<Transcription> {
         let started = Instant::now();
-        let live = self.finalize_live(samples.len())?;
-        self.complete(started, samples, live)
+        let result = self
+            .finalize_live(samples.len())
+            .and_then(|live| self.complete(started, samples, live));
+        self.set_dictation_language(None);
+        result
+    }
+
+    /// Pin the language of the dictation about to start (`Some`), or let it
+    /// follow the settings (`None`). Must be called before `start_stream`.
+    pub fn set_dictation_language(&self, language: Option<String>) {
+        if let Ok(mut pinned) = self.dictation_language.lock() {
+            *pinned = language;
+        }
     }
 
     /// The final text of one transcription, from its live result or else a
@@ -1106,8 +1123,17 @@ impl TranscriptionManager {
     /// settings, so the persisted intent survives switching models and back.
     fn language_plan(&self, settings: &AppSettings, model_id: &str, info: &LoadedInfo) -> Plan {
         let model = self.model_manager.get_model_info(model_id);
+        let pinned = self
+            .dictation_language
+            .lock()
+            .ok()
+            .and_then(|pinned| pinned.clone());
+        let pinned_settings = pinned.map(|language| {
+            info!("Dictation language pinned by its shortcut: {language}");
+            with_pinned_language(settings, language)
+        });
         crate::language_detection::plan_for(
-            settings,
+            pinned_settings.as_ref().unwrap_or(settings),
             model.as_ref(),
             info.capabilities.supports_streaming,
         )
@@ -1538,6 +1564,15 @@ impl StreamPerf {
 
     fn compute_secs(&self) -> f64 {
         self.stream_compute_elapsed.as_secs_f64()
+    }
+}
+
+/// `settings` with `language` as the selected language: the settings one
+/// dictation started from a language shortcut runs with.
+fn with_pinned_language(settings: &AppSettings, language: String) -> AppSettings {
+    AppSettings {
+        selected_language: language,
+        ..settings.clone()
     }
 }
 
@@ -2004,6 +2039,70 @@ mod tests {
 
     fn languages(codes: &[&str]) -> Vec<String> {
         codes.iter().map(|code| (*code).to_string()).collect()
+    }
+
+    /// A language shortcut pins its language even when the settings say
+    /// Auto, so a multilingual model like Canary is never asked to detect
+    /// (and so never translates into a misdetected language).
+    #[test]
+    fn pinned_language_replaces_auto_for_a_multilingual_model() {
+        use crate::language_detection::policy::{self, ModelLanguages};
+
+        let settings = AppSettings {
+            selected_language: "auto".to_string(),
+            spoken_languages: languages(&["en", "cs"]),
+            language_detection: crate::settings::LanguageDetectionMode::WhenNeeded,
+            ..crate::settings::get_default_settings()
+        };
+        let canary = languages(&["en", "cs", "de"]);
+        let model = ModelLanguages {
+            languages: &canary,
+            detects: true,
+            streaming: false,
+        };
+        let plan_with = |settings: &AppSettings| {
+            policy::plan(
+                &settings.selected_language,
+                &settings.spoken_languages,
+                &model,
+                settings.language_detection,
+                &[],
+            )
+        };
+
+        assert_eq!(plan_with(&settings), Plan::Native);
+        for pinned in ["cs", "en"] {
+            let pinned_settings = with_pinned_language(&settings, pinned.to_string());
+            assert_eq!(
+                plan_with(&pinned_settings),
+                Plan::Fixed {
+                    language: pinned.to_string(),
+                    source: LanguageSource::Selected,
+                }
+            );
+            assert_eq!(pinned_settings.spoken_languages, settings.spoken_languages);
+        }
+    }
+
+    #[test]
+    fn only_language_shortcuts_pin_a_language() {
+        let settings = crate::settings::get_default_settings();
+        assert_eq!(
+            settings.shortcut_language("transcribe_lang_1").as_deref(),
+            Some("en")
+        );
+        assert_eq!(
+            settings.shortcut_language("transcribe_lang_2").as_deref(),
+            Some("cs")
+        );
+        assert_eq!(settings.shortcut_language("transcribe"), None);
+        assert_eq!(
+            settings.shortcut_language("transcribe_with_post_process"),
+            None
+        );
+        for id in crate::settings::LANGUAGE_SHORTCUT_IDS {
+            assert!(settings.bindings.contains_key(id));
+        }
     }
 
     #[test]

@@ -455,6 +455,11 @@ pub struct AppSettings {
     pub translate_to_english: bool,
     #[serde(default = "default_selected_language")]
     pub selected_language: String,
+    /// Language pinned to each language shortcut (binding id -> language
+    /// code). A dictation started from one of these shortcuts uses this
+    /// language instead of `selected_language`, so it is never auto-detected.
+    #[serde(default = "default_shortcut_languages")]
+    pub shortcut_languages: HashMap<String, String>,
     /// Every language the person dictates in (codes, e.g. ["en", "zh"]),
     /// picked during onboarding. Empty until then.
     #[serde(default)]
@@ -618,6 +623,34 @@ fn default_whats_new_last_seen_version() -> String {
 
 fn default_selected_language() -> String {
     "auto".to_string()
+}
+
+/// Binding ids of the language shortcuts, in the order the UI lists them.
+pub const LANGUAGE_SHORTCUT_IDS: [&str; 2] = ["transcribe_lang_1", "transcribe_lang_2"];
+
+pub fn is_language_shortcut(id: &str) -> bool {
+    LANGUAGE_SHORTCUT_IDS.contains(&id)
+}
+
+fn default_shortcut_languages() -> HashMap<String, String> {
+    HashMap::from([
+        (LANGUAGE_SHORTCUT_IDS[0].to_string(), "en".to_string()),
+        (LANGUAGE_SHORTCUT_IDS[1].to_string(), "cs".to_string()),
+    ])
+}
+
+impl AppSettings {
+    /// The language a dictation started from `binding_id` is pinned to, if
+    /// that binding is a language shortcut with a language set.
+    pub fn shortcut_language(&self, binding_id: &str) -> Option<String> {
+        if !is_language_shortcut(binding_id) {
+            return None;
+        }
+        self.shortcut_languages
+            .get(binding_id)
+            .filter(|language| !language.is_empty())
+            .cloned()
+    }
 }
 
 fn default_overlay_position() -> OverlayPosition {
@@ -1007,6 +1040,19 @@ pub fn get_default_settings() -> AppSettings {
             current_binding: "escape".to_string(),
         },
     );
+    for (index, id) in LANGUAGE_SHORTCUT_IDS.iter().enumerate() {
+        let shortcut = format!("ctrl+alt+{}", index + 1);
+        bindings.insert(
+            id.to_string(),
+            ShortcutBinding {
+                id: id.to_string(),
+                name: format!("Transcribe in Language {}", index + 1),
+                description: "Converts your speech into text in a fixed language.".to_string(),
+                default_binding: shortcut.clone(),
+                current_binding: shortcut,
+            },
+        );
+    }
 
     AppSettings {
         settings_schema_version: default_settings_schema_version(),
@@ -1031,6 +1077,7 @@ pub fn get_default_settings() -> AppSettings {
         selected_output_device: None,
         translate_to_english: false,
         selected_language: "auto".to_string(),
+        shortcut_languages: default_shortcut_languages(),
         overlay_position: default_overlay_position(),
         debug_mode: false,
         log_level: default_log_level(),

@@ -716,6 +716,26 @@ pub fn change_selected_language_setting(app: AppHandle, language: String) -> Res
     Ok(())
 }
 
+/// Pin `language` to the language shortcut `binding_id`.
+#[tauri::command]
+#[specta::specta]
+pub fn change_shortcut_language_setting(
+    app: AppHandle,
+    binding_id: String,
+    language: String,
+) -> Result<(), String> {
+    if !settings::is_language_shortcut(&binding_id) {
+        return Err(format!("'{binding_id}' is not a language shortcut"));
+    }
+    if language.is_empty() || language == "auto" {
+        return Err("A language shortcut needs a specific language".to_string());
+    }
+    let mut settings = settings::get_settings(&app);
+    settings.shortcut_languages.insert(binding_id, language);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn change_spoken_languages_setting(
